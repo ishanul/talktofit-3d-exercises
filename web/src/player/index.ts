@@ -20,6 +20,8 @@ export interface Mistake {
 export interface PlayerOptions {
   /** Fit the Be My Trainer kit to male models. */
   trainingKit?: boolean
+  /** Coral and peach muscle groups for the fitted male model. */
+  twoTone?: boolean
   /** Address of the data folder. */
   data: string
   /** Colour of the working muscles. */
@@ -151,8 +153,9 @@ export class ExercisePlayer {
 
     const group = new THREE.Group()
     const body = new THREE.BufferGeometry()
+    body.userData.warm = this.options.trainingKit && this.options.twoTone && sex === 'male'
     const count = skin.weld.length
-    for (const [name, size] of [['position', 3], ['normal', 3], ['paint', 1]] as const) {
+    for (const [name, size] of [['position', 3], ['normal', 3], ['paint', 1], ['secondary', 1]] as const) {
       body.setAttribute(name, new THREE.BufferAttribute(new Float32Array(count * size), size))
     }
     body.setAttribute('uv', new THREE.BufferAttribute(bones.array('uv', Uint16Array), 2, true))
@@ -315,18 +318,21 @@ export class ExercisePlayer {
     material.onBeforeCompile = (shader) => {
       for (const [name, uniform] of Object.entries(this.paint)) shader.uniforms['paint_' + name] = uniform
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float paint;\nvarying float vPaint;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPaint = paint;')
+        .replace('#include <common>', '#include <common>\nattribute float paint; attribute float secondary; varying float vSecond;\nvarying float vPaint;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPaint = paint; vSecond = secondary;')
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
-          '#include <common>\nvarying float vPaint;\nuniform vec3 paint_tint;\nuniform float paint_bias, paint_gain, paint_most;',
+          '#include <common>\nvarying float vPaint;\nvarying float vSecond; uniform vec3 paint_tint;\nuniform float paint_bias, paint_gain, paint_most;',
         )
         .replace(
           '#include <map_fragment>',
           `#include <map_fragment>
           float mark = smoothstep(0.0, 1.0, clamp(paint_bias + vPaint * paint_gain, 0.0, 1.0));
-          diffuseColor.rgb = mix(diffuseColor.rgb, paint_tint, paint_most * mark);`,
+          float sec = smoothstep(0.0,1.0,vSecond);
+          vec3 activeTint = mix(paint_tint, vec3(1.0,0.64448,0.42869),sec/max(0.001,mark+sec));
+          mark = clamp(mark+sec,0.0,1.0);
+          diffuseColor.rgb = mix(diffuseColor.rgb, activeTint, paint_most * mark);`,
         )
     }
     return material
@@ -337,7 +343,14 @@ export class ExercisePlayer {
     const { skin, body } = this.loaded
     const radius = this.mistake && skin.clip.header.guides?.[this.mistake.id]?.radius
     const spot = this.mistake && radius ? paintSpot(skin, this.mistake.region, radius) : null
-    const weights = spot ?? paintMuscles(skin, this.opacity, this.muscle)
+    const warm = body.userData.warm && !spot
+    const weights = spot ?? paintMuscles(skin, warm ? this.opacity.map(value => value >= 0.64 ? 0.8 : 0) : this.opacity, this.muscle)
+    const other = body.getAttribute('secondary') as THREE.BufferAttribute
+    if (warm) {
+      const secondary = paintMuscles(skin,this.opacity.map(value => value > 0 && value < 0.64 ? 0.8 : 0), this.muscle)
+      skin.weld.forEach((id,i)=>other.setX(i, secondary[id]))
+    } else other.array.fill(0)
+    other.needsUpdate = true
     const { tint, bias, gain, most } = this.paint
     if (spot) {
       tint.value.set(this.wrong ? BAD : GOOD)
@@ -346,7 +359,8 @@ export class ExercisePlayer {
       gain.value = 1.2
     } else {
       tint.value.copy(this.accent)
-      most.value = 0.8
+      if (warm) tint.value.set(0xff7070)
+      most.value = warm ? 0.93 : 0.8
       bias.value = 0
       gain.value = 1
     }

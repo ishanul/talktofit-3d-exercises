@@ -1,0 +1,9 @@
+# Be My Trainer mobile viewer
+
+Run `npm ci` then `node mobile-viewer/build.mjs` at the root of the bemytrainer branch. Copy the generated `.build/mobile/viewer.json` and `.build/mobile/moves.json` into `mobile-version/src/features/workout/three/` in BeMyTrainer. The first file is the bundled WebView document including source licence notices. The second is an offline index of public assets. Keep the generated objects out of Git.
+
+The guide-to-clip map in build.mjs is explicit. Check the movement, equipment, muscle labels, clinical accuracy and illustrations before expanding it. Source shares of 0.8 or above display in coral and smaller positive shares in peach. The demo represents target muscles, not measured activation.
+
+For offline browser checks, install the BeMyTrainer web test dependencies and run `node scripts/check-3d-viewer.cjs /path/to/.build/mobile/objects` from mobile-version. Also test both native platforms before releasing.
+
+With SUPABASE_URL set, `node mobile-viewer/publish.mjs` verifies bytes at the public v1 URLs without writing. Initial publication additionally requires the server-only SUPABASE_SERVICE_ROLE_KEY and explicit `--publish`. It creates the exercise-3d bucket if needed, checks each immutable object, then writes the initial index. Existing objects are never overwritten. Future index changes require a separately reviewed replacement of moves.json after verifying all new objects.

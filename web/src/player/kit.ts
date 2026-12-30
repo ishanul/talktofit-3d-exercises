@@ -49,7 +49,7 @@ export function trainingKit(body: THREE.BufferGeometry, skin: Skin, material: TH
     shader.fragmentShader = shader.fragmentShader.replace('void main() {', `
       uniform sampler2D brand;
       varying vec4 panel;
-      void outfit(inout vec4 diffuseColor, float mark) {
+      void outfit(inout vec4 diffuseColor, float mark, vec3 activeTint) {
         float x = abs(panel.x), y = panel.y, z = panel.z;
         if (panel.w > 0.5) return;
         vec3 lime = vec3(0.39, 0.89, 0.10);
@@ -71,7 +71,7 @@ export function trainingKit(body: THREE.BufferGeometry, skin: Skin, material: TH
           if (neck < 0.009 || sleeve < 0.009 || y < 1.05) fabric *= 3.0;
           if (x > 0.12 && abs(z + 0.026) < 0.003) fabric = lime;
         }
-        diffuseColor.rgb = mix(fabric, paint_tint, mark * paint_most * 0.095);
+        diffuseColor.rgb = mix(fabric, activeTint, mark * paint_most * (paint_most > 0.92 ? 0.70 : 0.095));
         vec2 uvPrint = vec2(panel.x / 0.29, (y - 1.351) / 0.055) + 0.5;
         if (z > 0.04 && all(lessThan(abs(uvPrint - 0.5), vec2(0.5)))) {
           vec4 ink = texture2D(brand, uvPrint);
@@ -81,7 +81,7 @@ export function trainingKit(body: THREE.BufferGeometry, skin: Skin, material: TH
       void main() {
     `).replace('#include <color_fragment>', `
       #include <color_fragment>
-      outfit(diffuseColor, mark);
+      outfit(diffuseColor, mark, activeTint);
     `)
   }
 }
