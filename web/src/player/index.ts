@@ -1,3 +1,4 @@
+import { trainer, trainingKit } from './kit'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { Library, type Asset, type Framing, type Header, type Sex } from './asset'
@@ -17,6 +18,8 @@ export interface Mistake {
 }
 
 export interface PlayerOptions {
+  /** Fit the Be My Trainer kit to male models. */
+  trainingKit?: boolean
   /** Address of the data folder. */
   data: string
   /** Colour of the working muscles. */
@@ -158,14 +161,24 @@ export class ExercisePlayer {
     figure.frustumCulled = false
     group.add(figure)
 
+
     if (fixed) group.add(equipment(fixed))
     const props: Loaded['props'] = []
+    if (this.options.trainingKit && sex === 'male') {
+      trainingKit(body, skin, figure.material)
+      for (const side of [-1, 1]) {
+        const foot = bones.header.joints.indexOf(side < 0 ? 'footL' : 'footR')
+        if (foot < 0) continue
+        const shoe = trainer(side)
+        props.push([foot, shoe])
+      }
+    }
     if (moving) {
       const mesh = equipment(moving)
       const joints = skin.propJoints.length ? skin.propJoints : [null]
       joints.forEach((joint, i) => props.push([joint, i ? mesh.clone() : mesh]))
-      group.add(...props.map(([, object]) => object))
     }
+    for (const [, object] of props) group.add(object)
     const parts: THREE.Mesh[] = []
     for (const part of clip.header.parts ?? []) {
       const mesh = primitive(part)

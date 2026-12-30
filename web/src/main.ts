@@ -25,6 +25,7 @@ let mistake: Mistake | null = null
 let wrong = false
 
 const player = new ExercisePlayer($<HTMLCanvasElement>('stage'), {
+  trainingKit: new URLSearchParams(location.search).get('kit') === 'bemytrainer',
   data: import.meta.env.BASE_URL,
   onFrame(frame) {
     time.value = String(frame)

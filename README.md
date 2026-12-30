@@ -1,3 +1,9 @@
+## Be My Trainer preview
+
+Run `npm ci` and `npm run dev`, then append `?kit=bemytrainer` to the local URL. Select the male model and search for Forward lunge. Remove the query to compare the original anatomy view.
+
+For the web player, pass `trainingKit: true` in the ExercisePlayer options. The male model wears a fitted top and shorts with muted muscle highlights and separate foot-mounted trainers. Fabric follows the existing mesh with a small thickness offset. There is no cloth simulation. The female model and native players retain their original appearance.
+
 <div align="center">
 
 <img src="docs/images/logo.png" alt="TalktoFit" width="260" />

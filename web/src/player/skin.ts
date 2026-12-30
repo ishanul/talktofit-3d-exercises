@@ -117,7 +117,8 @@ export class Skin {
   private readonly bones: Uint8Array
   private readonly bind: Float32Array
   private readonly arm: Uint8Array
-  private readonly rest: Float32Array
+  readonly rest: Float32Array
+  readonly armWeight: Float32Array
   private readonly real: Float64Array
   private readonly dual: Float64Array
 
@@ -174,6 +175,7 @@ export class Skin {
     this.points = new Float32Array(this.spans.length * 3)
     this.normals = new Float32Array(this.spans.length * 3)
     this.arm = new Uint8Array(this.spans.length)
+    this.armWeight = new Float32Array(this.spans.length)
     this.rest = new Float32Array(this.spans.length * 3)
     for (let i = 0, c = 0; i < this.spans.length; i++) {
       va.set(0, 0, 0)
@@ -181,6 +183,7 @@ export class Skin {
         const joint = this.joints[this.bones[c]]
         const w = this.bind[4 * c + 3]
         va.add(vb.fromArray(this.bind, 4 * c).applyQuaternion(joint.rest)).addScaledVector(joint.origin, w)
+        if (/^(upper|fore|grip)/.test(joint.name)) this.armWeight[i] += w
         if (this.spans[i] > 1 && w > 0 && /^(upper|fore)/.test(joint.name)) this.arm[i] = 1
       }
       va.toArray(this.rest, 3 * i)
