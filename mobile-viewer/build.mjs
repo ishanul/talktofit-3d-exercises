@@ -7,13 +7,7 @@ import {
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 process.chdir(fileURLToPath(new URL('../', import.meta.url)))
-const ids = {
-  'forward-lunge': 'forward-lunge',
-  'goblet-squat': 'dumbbell-goblet-squat',
-  'dumbbell-bench-press': 'dumbbell-bench-press',
-  'barbell-romanian-deadlift': 'barbell-romanian-deadlift',
-  'push-up': 'push-up',
-}
+const ids = JSON.parse(read('mobile-viewer/mappings.json', 'utf8'))
 const catalogue = JSON.parse(read('data/catalog.json', 'utf8'))
 const output = '.build/mobile'
 mkdirSync(output + '/objects', { recursive: true })
@@ -39,7 +33,10 @@ const html = read('mobile-viewer/index.html', 'utf8').replace(
 write(output + '/viewer.json', JSON.stringify({ html }))
 const moves = {}
 for (const [guide, id] of Object.entries(ids)) {
-  const { muscles, mistakes } = catalogue.find((item) => item.id === id)
+  const item = catalogue.find((item) => item.id === id)
+  if (!item || !/^[a-z0-9-]+$/.test(guide))
+    throw Error('Invalid mapping for ' + guide)
+  const { muscles, mistakes } = item
   const files = {}
   function include(path) {
     const bytes = read('data/' + path)

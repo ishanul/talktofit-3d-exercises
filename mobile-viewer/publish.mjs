@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { isDeepStrictEqual } from 'node:util'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
@@ -65,33 +66,91 @@ if (publish) {
       }),
     )
 }
-async function verify(name, data) {
-  const path = '/' + bucket + '/v1/' + name
-  const url = base + '/object/public' + path
-  if (publish) {
-    const check = await fetch(url + '?check=' + Date.now())
-    if (!check.ok) {
-      if (![400, 404].includes(check.status))
-        throw Error('Preflight ' + check.status)
-      await api('/object' + path, data, {
-        'Content-Type':
-          name === 'moves.json'
-            ? 'application/json'
-            : 'application/octet-stream',
-        'Cache-Control':
-          name === 'moves.json' ? 'max-age=300' : 'max-age=31536000',
-        'x-upsert': 'false',
-      })
-    }
+
+const extend = process.argv.includes('--extend')
+const prefix = '/' + bucket + '/v1/'
+const publicRoot = base + '/object/public' + prefix
+async function readIndex() {
+  const res = await api('/object/authenticated' + prefix + 'moves.json')
+  const old = await res.json()
+  const next = new Map(entries)
+  if (!Object.keys(old).length) throw Error('Missing previous mappings')
+  for (const [guide, move] of Object.entries(old)) {
+    if (!isDeepStrictEqual(move, next.get(guide)))
+      throw Error('Refusing to change an existing movement: ' + guide)
   }
-  const response = await fetch(url)
-  if (!response.ok || !data.equals(Buffer.from(await response.arrayBuffer())))
-    throw Error(
-      'Public verification failed for ' + name + ' ' + response.status,
-    )
+  return old
 }
-for (const [name, data] of objects) await verify(name, data)
-await verify('moves.json', moves)
+if (extend && !publish) throw Error('--extend requires --publish')
+if (extend) await readIndex()
+
+async function verifyObject(hash, bytes) {
+  const url = publicRoot + hash
+  const check = await fetch(url)
+  if (check.ok) {
+    if (!bytes.equals(Buffer.from(await check.arrayBuffer())))
+      throw Error('Hash mismatch ' + hash)
+    return
+  }
+  if (!publish || ![400, 404].includes(check.status))
+    throw Error('Preflight ' + check.status)
+  await api('/object' + prefix + hash, bytes, {
+    'Content-Type': 'application/octet-stream',
+    'Cache-Control': 'max-age=31536000',
+    'x-upsert': 'false',
+  })
+  const response = await fetch(url + '?verify=' + Date.now())
+  if (!response.ok || !bytes.equals(Buffer.from(await response.arrayBuffer())))
+    throw Error('Public verification failed for ' + hash)
+}
+const jobs = [...objects]
+let done = 0
+await Promise.all(
+  Array.from({ length: 6 }, async () => {
+    while (jobs.length) {
+      const [hash, bytes] = jobs.pop()
+      for (let attempt = 1; ; attempt++) {
+        try {
+          await verifyObject(hash, bytes)
+          break
+        } catch (error) {
+          if (attempt >= 3) throw error
+          await new Promise((resolve) => setTimeout(resolve, attempt * 1000))
+        }
+      }
+      if (++done % 50 === 0) console.log('Verified', done, 'of', objects.size)
+    }
+  }),
+)
+
+const url = publicRoot + 'moves.json'
+if (publish) {
+  const previous = extend ? await readIndex() : null
+  const check = await fetch(url + '?before=' + Date.now())
+  if (!check.ok && ![400, 404].includes(check.status))
+    throw Error('Cannot check existing index')
+  if (
+    check.ok &&
+    !isDeepStrictEqual(
+      await check.json(),
+      previous ?? Object.fromEntries(entries),
+    )
+  )
+    throw Error('Unexpected live index')
+  if (
+    !check.ok ||
+    (previous && Object.keys(previous).length < entries.length)
+  ) {
+    await api('/object' + prefix + 'moves.json', moves, {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'max-age=300',
+      'x-upsert': extend ? 'true' : 'false',
+    })
+  }
+}
+const verified = await fetch(url + '?verify=' + Date.now())
+if (!verified.ok || !moves.equals(Buffer.from(await verified.arrayBuffer())))
+  throw Error('Published index mismatch')
 console.log(
   'Verified',
   objects.size,
