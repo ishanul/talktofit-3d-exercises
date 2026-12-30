@@ -8,6 +8,11 @@ import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 process.chdir(fileURLToPath(new URL('../', import.meta.url)))
 const ids = JSON.parse(read('mobile-viewer/mappings.json', 'utf8'))
+const variations = JSON.parse(read('mobile-viewer/variations.json', 'utf8'))
+for (const [guide, text] of Object.entries(variations)) {
+  if (!Object.hasOwn(ids, guide) || typeof text !== 'string' || !text.trim() || text.length >= 120)
+    throw Error('Invalid variation note for ' + guide)
+}
 const catalogue = JSON.parse(read('data/catalog.json', 'utf8'))
 const output = '.build/mobile'
 mkdirSync(output + '/objects', { recursive: true })
@@ -60,6 +65,6 @@ for (const [guide, id] of Object.entries(ids)) {
     ...(h.rigid ?? []),
   ])
     pair('equipment', name)
-  moves[guide] = { id, muscles, mistakes, files }
+  moves[guide] = { id, muscles, mistakes, files, variation: variations[guide] }
 }
 write(output + '/moves.json', JSON.stringify(moves))
