@@ -180,5 +180,21 @@
   "chair-sit-to-stand": "bodyweight-box-squat",
   "banded-lateral-walk": "banded-monster-walk",
   "incline-dumbbell-reverse-fly": "dumbbell-laying-reverse-fly",
-  "resistance-band-row": "band-row"
+  "resistance-band-row": "band-row",
+  "resistance-band-pallof-press": "pallof-press",
+  "cable-crossover": "cable-high-to-low-fly",
+  "prone-y-t-raise": "prone-y-t-raises",
+  "clamshell": "banded-clamshell",
+  "dumbbell-hip-thrust": "kettlebell-hip-thrust",
+  "machine-calf-raise": "calf-press",
+  "kettlebell-deadlift": "kettlebell-sumo-deadlift",
+  "ez-bar-cable-curl": "cable-bar-curl",
+  "single-arm-overhead-cable-triceps-extension": "single-arm-overhead-cable-extension",
+  "dumbbell-glute-bridge": "glute-bridge",
+  "front-foot-elevated-split-squat": "front-foot-elevated-split-squat",
+  "sumo-squat": "dumbbell-sumo-squat",
+  "close-grip-push-up": "close-grip-incline-push-up",
+  "dumbbell-romanian-deadlift": "deficit-dumbbell-romanian-deadlift",
+  "dumbbell-goblet-squat-to-box": "bodyweight-box-squat",
+  "kettlebell-goblet-squat-to-box": "bodyweight-box-squat"
 }
